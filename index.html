@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number System Converter</title>
+<meta name="claude:search" content="A number system converter web app: type a number in decimal, binary, octal or hexadecimal and see it in all four systems at once. It can show the step-by-step working (repeated division and positional value) and rejects invalid digits. Dark interface with a large input and result rows, like a programmer's calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3a2742;--ink:#fbf4fa;--dim:#b9a7c4;--rose:#ff8fa3;--dusk:#8f7aa8;--bad:#ff6f59}
+:root[data-theme=light]{color-scheme:light;--bg:#fbf6fa;--panel:#fff;--line:#e5d8e8;--ink:#1a0f1f;--dim:#5e4b68;--rose:#c42d52;--dusk:#6b5584;--bad:#c0392b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1000px;margin:0 auto;padding:28px 18px 40px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px;margin-bottom:22px}
+header h1{font-weight:300;font-size:clamp(32px,6vw,52px)}
+header h1 b{font-weight:700;color:var(--rose)}
+header p{margin:0;color:var(--dim);font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+.bases{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.bases button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600}
+.bases button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#1a0f1f}
+.bases small{font-weight:400;opacity:.75;margin-left:4px}
+#num{width:100%;font-size:clamp(26px,6vw,44px);padding:14px 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+#num:focus{border-color:var(--rose);outline:none}
+#num.err{border-color:var(--bad)}
+.msg{min-height:24px;margin:8px 2px 0;font-size:14px;color:var(--dim)}
+.msg.err{color:var(--bad);font-weight:600}
+.ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:14px;color:var(--dim);align-items:center}
+.ex button{border:1px dashed var(--line);background:none;color:var(--dim);border-radius:8px;padding:6px 10px;min-height:36px}
+</style>
+<div class="wrap">
+<header>
+  <h1>Number System <b>Converter</b></h1>
+  <p>CS101 – Introduction to Computer Systems · Section G-3</p>
+</header>
+
+<section class="card" aria-label="Input">
+  <div class="bases" id="bases" role="group" aria-label="System of your number"></div>
+  <label for="num" class="msg" style="display:block;margin:0 0 6px">Enter your number</label>
+  <input id="num" class="mono" autocomplete="off" spellcheck="false" inputmode="text" value="156">
+  <p class="msg" id="msg"></p>
+  <div class="ex">Try: <span id="ex"></span></div>
+</section>
+
+<style>
+.res{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px}
+.row{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.row.src{border-color:var(--rose)}
+.row .k{font-weight:600}
+.row .k small{display:block;color:var(--dim);font-weight:400;font-size:13px}
+.row .v{font-size:clamp(18px,3.4vw,26px);overflow-wrap:anywhere}
+.row button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--dim)}
+.res.off .v{opacity:.3}
+@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr) auto}.row .v{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="res" id="res" aria-live="polite"></section>
+
+<style>
+.steps{margin-top:18px}
+.steps summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-family:"Inter Tight",sans-serif;font-weight:600;font-size:20px}
+.steps h2{font-size:17px;margin:18px 0 8px;color:var(--rose)}
+.expand{font-size:15px;line-height:1.8;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:500;font-size:13px}
+td.r{color:var(--rose);font-weight:600}
+.read{color:var(--dim);font-size:14px;margin:6px 0 0}
+.read b{color:var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+footer{margin-top:26px;color:var(--dim);font-size:13px}
+</style>
+<details class="card steps" id="stepsBox" open>
+  <summary>Show the steps</summary>
+  <div id="steps"></div>
+</details>
+
+<footer>Same rules as our C++ program: digits are checked for the chosen base, and numbers are limited to 10<sup>18</sup>.</footer>
+</div>
+
+<script>
+{
+const DIGITS = "0123456789ABCDEF";
+const MAX = 10n ** 18n;
+const SYS = [
+  {b:10, name:"Decimal",     short:"DEC", ex:["156","255","45"]},
+  {b:2,  name:"Binary",      short:"BIN", ex:["10011100","1010","102"]},
+  {b:8,  name:"Octal",       short:"OCT", ex:["234","17","9"]},
+  {b:16, name:"Hexadecimal", short:"HEX", ex:["9C","ff","1F"]},
+];
+let base = 10;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function digitValue(c){
+  if (c >= "0" && c <= "9") return c.charCodeAt(0) - 48;
+  if (c >= "A" && c <= "F") return c.charCodeAt(0) - 65 + 10;
+  if (c >= "a" && c <= "f") return c.charCodeAt(0) - 97 + 10;
+  return -1;
+}
+function toDecimal(num, b){
+  if (!num) return "INVALID";
+  const B = BigInt(b); let r = 0n;
+  for (const c of num){
+    const v = digitValue(c);
+    if (v === -1 || v >= b) return "INVALID";
+    if (r > (MAX - BigInt(v)) / B) return "TOO_LARGE";
+    r = r * B + BigInt(v);
+  }
+  return r;
+}
+function fromDecimal(n, b){
+  if (n === 0n) return "0";
+  const B = BigInt(b); let s = "";
+  while (n > 0n){ s = DIGITS[Number(n % B)] + s; n /= B; }
+  return s;
+}
+
+$("bases").innerHTML = SYS.map(s =>
+  `<button type="button" data-b="${s.b}" aria-pressed="${s.b===base}">${s.name}<small>base ${s.b}</small></button>`).join("");
+
+function setBase(b){
+  base = b;
+  for (const btn of $("bases").children) btn.setAttribute("aria-pressed", String(+btn.dataset.b === b));
+  $("ex").innerHTML = SYS.find(s => s.b === b).ex.map(e => `<button type="button" class="mono">${e}</button>`).join(" ");
+  render();
+}
+
+function render(){
+  const input = $("num").value.trim();
+  const sys = SYS.find(s => s.b === base);
+  const d = toDecimal(input, base);
+  const bad = typeof d === "string";
+  $("num").classList.toggle("err", bad && input !== "");
+  const msg = $("msg");
+  msg.className = "msg" + (bad && input !== "" ? " err" : "");
+  msg.textContent = !input ? `Type a ${sys.name} number.`
+    : d === "INVALID" ? `Error: "${input}" is not a valid ${sys.name} number.`
+    : d === "TOO_LARGE" ? "Error: the number is too large (limit is 10^18)."
+    : `Valid ${sys.name} number.`;
+
+  $("res").className = "res" + (bad ? " off" : "");
+  $("res").innerHTML = SYS.map(s => {
+    const v = bad ? "—" : fromDecimal(d, s.b);
+    return `<div class="row${s.b===base?" src":""}"><div class="k">${s.name}<small>base ${s.b}</small></div>
+      <div class="v mono">${esc(v)}</div>
+      <button type="button" data-copy="${esc(v)}" ${bad?"disabled":""}>Copy</button></div>`;
+  }).join("");
+
+  const st = $("steps");
+  if (bad){ st.innerHTML = `<p class="read">Enter a valid number to see the steps.</p>`; return; }
+  let h = "";
+  if (base !== 10){
+    const n = input.length;
+    const terms = [...input].map((c,i) => `${digitValue(c)}×${base}<sup>${n-1-i}</sup>`).join(" + ");
+    h += `<h2>${esc(input.toUpperCase())} (${sys.name}) → Decimal: positional value</h2>
+      <p class="expand mono">${esc(input.toUpperCase())} = ${terms} = <b>${d}</b></p>`;
+  }
+  h += `<div class="cols">` + SYS.filter(s => s.b !== 10 && s.b !== base).map(s => {
+    let n = d, rows = "";
+    const B = BigInt(s.b);
+    if (n === 0n) rows = `<tr><td>0</td><td>0</td><td class="r">0</td></tr>`;
+    while (n > 0n){ rows += `<tr><td>${n} ÷ ${s.b}</td><td>${n / B}</td><td class="r">${DIGITS[Number(n % B)]}</td></tr>`; n /= B; }
+    return `<div><h2>${d} → ${s.name}: divide by ${s.b}</h2>
+      <table class="mono"><thead><tr><th>Division</th><th>Quotient</th><th>Remainder</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="read">Read the remainders from bottom to top: <b class="mono">${fromDecimal(d, s.b)}</b></p></div>`;
+  }).join("") + `</div>`;
+  st.innerHTML = h;
+}
+
+$("bases").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = toDecimal($("num").value.trim(), base);
+  if (typeof d !== "string") $("num").value = fromDecimal(d, +b.dataset.b);
+  setBase(+b.dataset.b); $("num").focus();
+});
+$("ex").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  $("num").value = b.textContent; render();
+});
+$("num").addEventListener("input", render);
+$("res").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-copy]"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; }
+  catch { b.textContent = "Select & copy"; }
+  setTimeout(() => b.textContent = "Copy", 1200);
+});
+setBase(10);
+}
+</script>
+</body>
+</html>
